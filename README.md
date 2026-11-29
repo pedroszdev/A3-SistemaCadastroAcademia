@@ -4,14 +4,31 @@
 [![Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=pedroszdev_A3-SistemaCadastroAcademia&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=pedroszdev_A3-SistemaCadastroAcademia)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=pedroszdev_A3-SistemaCadastroAcademia&metric=coverage)](https://sonarcloud.io/summary/new_code?id=pedroszdev_A3-SistemaCadastroAcademia)
 
+Sistema web para a gestão de uma academia, feito para a A3 de Garantia e Qualidade de Software (UNISUL, 2026). Ele reúne o cadastro de membros, os treinos, as mensalidades com controle de inadimplência e o histórico de atividades, com quatro perfis de acesso:
+
+- **ADMIN**: tudo, inclusive a gestão de funcionários;
+- **RECEPCIONISTA**: membros e pagamentos;
+- **INSTRUTOR**: treinos e registro de atividades;
+- **ALUNO**: portal com os próprios treinos, histórico e pagamentos.
+
+Documentação do projeto:
+
+- [Escopo](docs/ESCOPO.md): requisitos, regras de negócio e critérios de aceitação;
+- [Backlog](docs/BACKLOG.md): tasks, matriz de permissões e Definição de Pronto;
+- [Como contribuir](CONTRIBUTING.md): branches, commits e pull requests;
+- [Roteiro de regressão manual](docs/testes/regressao.md) e [evidências](docs/evidencias/README.md) do CI, da cobertura e do SonarCloud.
+
 Monorepo gerenciado com **pnpm workspaces**.
 
 ```
 .
 ├── apps/
 │   ├── api/            # Back-end NestJS + Prisma (PostgreSQL) — porta 3000
-│   └── web/            # Front-end Next.js + Tailwind — porta 3001
-├── packages/           # Pacotes compartilhados (tipos, utilitários…)
+│   │   ├── src/        # módulos, services e testes unitários (*.spec.ts)
+│   │   └── test/       # testes e2e (*.e2e-spec.ts)
+│   └── web/            # Front-end Next.js + Tailwind — porta 3001, testes em *.test.tsx
+├── docs/               # Escopo, backlog, roteiro de regressão e evidências
+├── packages/           # Reservado para pacotes compartilhados (vazio por enquanto)
 ├── docker-compose.yml  # PostgreSQL local
 └── pnpm-workspace.yaml
 ```
@@ -43,12 +60,34 @@ pnpm dev            # API em :3000 e front em :3001
 | `pnpm dev:web`    | Só o front                              |
 | `pnpm build`      | Build de todos os apps                  |
 | `pnpm lint`       | ESLint em todos os apps                 |
+| `pnpm test`       | Testes unitários da API e do front      |
 | `pnpm format`     | Prettier na API                         |
 | `pnpm db:up`      | Sobe o PostgreSQL via Docker            |
 | `pnpm db:down`    | Derruba os containers                   |
 | `pnpm db:migrate` | `prisma migrate dev` na API             |
 | `pnpm db:studio`  | Abre o Prisma Studio                    |
 | `pnpm db:seed`    | Cria dados fictícios de desenvolvimento |
+
+## Testes
+
+| Comando                      | O que roda                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------- |
+| `pnpm --filter api test:cov` | Unitários e HTTP da API (Jest), com cobertura em `apps/api/coverage`        |
+| `pnpm --filter web test:cov` | Unitários do front (Vitest e Testing Library), com cobertura em `apps/web/coverage` |
+| `pnpm --filter api test:e2e` | e2e da API (Jest e supertest) contra um PostgreSQL real                     |
+
+Os e2e esvaziam todas as tabelas antes de cada cenário, por isso só rodam num banco cujo nome termina em `_test`: o `limparBanco` recusa qualquer outro, para nunca apagar o banco de desenvolvimento. Com o PostgreSQL do Docker no ar (`pnpm db:up`), crie o banco de teste uma vez e aplique as migrations nele:
+
+```bash
+docker compose exec db psql -U academia -d postgres -c "CREATE DATABASE academia_test"
+export DATABASE_URL="postgresql://academia:academia@localhost:5432/academia_test?schema=public"
+pnpm --filter api exec prisma migrate deploy
+pnpm --filter api test:e2e
+```
+
+O `JWT_SECRET` vem do `apps/api/.env`, e os e2e desligam sozinhos a rotina de mensalidades automáticas.
+
+O CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda lint, build, os unitários com cobertura, os e2e com PostgreSQL 17 e a análise do SonarCloud em todo pull request e em todo push na `main`. O merge na `main` só entra com esse check verde e o quality gate aprovado. O roteiro da regressão manual, feita antes da entrega, está em [`docs/testes/regressao.md`](docs/testes/regressao.md).
 
 ## Logins de desenvolvimento
 
